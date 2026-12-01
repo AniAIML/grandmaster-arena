@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gma}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gma_secure_pass_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-grandmaster_arena}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-gma} -d $${POSTGRES_DB:-grandmaster_arena}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      SECRET_KEY: ${SECRET_KEY:-gma-prod-secret-key-change-me-2026}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gma}:${POSTGRES_PASSWORD:-gma_secure_pass_2026}@postgres:5432/${POSTGRES_DB:-grandmaster_arena}
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
+      BEDROCK_ENABLED: ${BEDROCK_ENABLED:-true}
+      BEDROCK_REGION: ${BEDROCK_REGION:-ap-southeast-2}
+      BEDROCK_MODEL: ${BEDROCK_MODEL:-amazon.nova-lite-v1:0}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      STOCKFISH_BINARY_PATH: /usr/games/stockfish
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_INTERNAL_URL: http://backend:8000
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BACKEND_INTERNAL_URL: http://backend:8000
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:

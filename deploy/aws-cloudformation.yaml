@@ -1,0 +1,109 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Grandmaster Arena — Full-Stack Production Chess Platform (PostgreSQL 16 + Redis 7 + Stockfish + FastAPI + Next.js + AWS Bedrock)"
+
+Parameters:
+  LatestAmiId:
+    Type: "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>"
+    Default: "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+  InstanceType:
+    Type: String
+    Default: "t3.small"
+  RepoCloneUrl:
+    Type: String
+    Default: "https://github.com/AniAIML/grandmaster-arena.git"
+
+Resources:
+  ArenaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: "Allow HTTP/HTTPS traffic to Grandmaster Arena"
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+
+  ArenaInstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: GrandmasterArenaBedrockAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                  - bedrock:Converse
+                  - bedrock:ConverseStream
+                Resource: "*"
+
+  ArenaInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref ArenaInstanceRole
+
+  ArenaInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref ArenaInstanceProfile
+      SecurityGroupIds:
+        - !GetAtt ArenaSecurityGroup.GroupId
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 24
+            VolumeType: gp3
+      Tags:
+        - Key: Name
+          Value: grandmaster-arena
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          dnf update -y
+          dnf install -y docker git
+          systemctl enable --now docker
+          mkdir -p /usr/local/lib/docker/cli-plugins
+          curl -SL "https://github.com/docker/compose/releases/download/v2.31.0/docker-compose-linux-x86_64" -o /usr/local/lib/docker/cli-plugins/docker-compose
+          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+          mkdir -p /opt/grandmaster-arena
+          git clone "${RepoCloneUrl}" /opt/grandmaster-arena/app
+          cd /opt/grandmaster-arena/app
+          PUB_IP=$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4 || echo "localhost")
+          cat > .env <<EOF
+          POSTGRES_USER=gma
+          POSTGRES_PASSWORD=$(openssl rand -hex 18)
+          POSTGRES_DB=grandmaster_arena
+          SECRET_KEY=$(openssl rand -hex 32)
+          CORS_ORIGINS=http://$PUB_IP,http://localhost:3000
+          BEDROCK_ENABLED=true
+          BEDROCK_REGION=${AWS::Region}
+          BEDROCK_MODEL=amazon.nova-lite-v1:0
+          EOF
+          docker compose up -d --build
+
+Outputs:
+  InstanceId:
+    Value: !Ref ArenaInstance
+  PublicIp:
+    Value: !GetAtt ArenaInstance.PublicIp
+  ApplicationUrl:
+    Value: !Sub "http://${ArenaInstance.PublicIp}"

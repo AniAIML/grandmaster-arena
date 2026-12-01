@@ -1,0 +1,10 @@
+{
+  "name": "Grandmaster Arena",
+  "short_name": "GM Arena",
+  "description": "Production Chess Platform — Online Multiplayer, Offline Pass & Play, Stockfish Analysis & AI Coach",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050914",
+  "theme_color": "#D4AF37",
+  "orientation": "portrait-primary"
+}
