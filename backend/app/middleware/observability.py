@@ -81,7 +81,9 @@ class ObservabilityAndSecurityMiddleware(BaseHTTPMiddleware):
 
             # Origin check for cookie-authenticated mutations (CSRF protection)
             origin = request.headers.get("origin")
-            if origin and settings.environment == "production":
+            host = request.headers.get("host", "")
+            same_origin = bool(origin and host and origin in (f"http://{host}", f"https://{host}"))
+            if origin and not same_origin and settings.environment == "production":
                 allowed_origins = set(settings.cors_origin_list)
                 if allowed_origins and origin not in allowed_origins:
                     return Response(
