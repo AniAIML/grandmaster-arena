@@ -23,20 +23,8 @@ jobs:
       - name: Write Capacitor Runtime Config
         run: |
           mkdir -p frontend/android/app/src/main/assets
-          cat << 'EOF' > frontend/android/app/src/main/assets/capacitor.config.json
-          {
-            "appId": "com.grandmasterarena.app",
-            "appName": "Grandmaster Arena",
-            "webDir": "public",
-            "server": {
-              "url": "http://16.178.217.215",
-              "cleartext": true
-            },
-            "android": {
-              "allowMixedContent": true
-            }
-          }
-          EOF
+          python3 -c 'import json; open("frontend/android/app/src/main/assets/capacitor.config.json", "w").write(json.dumps({"appId":"com.grandmasterarena.app","appName":"Grandmaster Arena","webDir":"public","server":{"url":"http://16.178.217.215","cleartext":True},"android":{"allowMixedContent":True}}, indent=2))'
+          cat frontend/android/app/src/main/assets/capacitor.config.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
