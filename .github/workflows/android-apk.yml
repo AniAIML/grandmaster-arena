@@ -19,9 +19,24 @@ jobs:
           node-version: "22"
       - name: Install Frontend & Capacitor Dependencies
         working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Write Capacitor Runtime Config
         run: |
-          npm ci --no-audit --no-fund
-          npx cap sync android
+          mkdir -p frontend/android/app/src/main/assets
+          cat << 'EOF' > frontend/android/app/src/main/assets/capacitor.config.json
+          {
+            "appId": "com.grandmasterarena.app",
+            "appName": "Grandmaster Arena",
+            "webDir": "public",
+            "server": {
+              "url": "http://16.178.217.215",
+              "cleartext": true
+            },
+            "android": {
+              "allowMixedContent": true
+            }
+          }
+          EOF
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
