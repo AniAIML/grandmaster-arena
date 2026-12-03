@@ -3,25 +3,22 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Chess } from "chess.js";
 import {
   Activity,
+  BookOpen,
   Bot,
   Crown,
+  Download,
   GraduationCap,
   Puzzle,
   Sparkles,
   Swords,
   Trophy,
   Users,
-  WifiOff,
 } from "lucide-react";
-import InteractiveBoard from "@/components/InteractiveBoard";
 import { apiFetch } from "@/lib/api";
-import { playChessSound } from "@/lib/themes";
 
 export default function LandingPage() {
-  const [fen, setFen] = useState("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3");
   const [stats, setStats] = useState({
     players_registered: 5,
     online_now: 3,
@@ -29,224 +26,172 @@ export default function LandingPage() {
     puzzles_curated: 20,
     open_tournaments: 1,
   });
-  const [leaders, setLeaders] = useState<any[]>([]);
 
   useEffect(() => {
     apiFetch("/api/public-stats")
       .then((d) => setStats(d))
       .catch(() => undefined);
-    apiFetch("/api/leaderboard/blitz?limit=5")
-      .then((d) => setLeaders(d.entries || []))
-      .catch(() => undefined);
   }, []);
 
-  const handleSandboxMove = (_uci: string, _san: string, fenAfter: string) => {
-    setFen(fenAfter);
-    playChessSound("move");
-    // Instant playful engine reply on landing sandbox
-    setTimeout(() => {
-      try {
-        const g = new Chess(fenAfter);
-        const moves = g.moves({ verbose: true });
-        if (moves.length > 0) {
-          const reply = moves[Math.floor(Math.random() * moves.length)];
-          g.move(reply);
-          setFen(g.fen());
-        }
-      } catch {
-        // ignore
-      }
-    }, 380);
-    return true;
-  };
-
   return (
-    <div className="space-y-14 pb-10">
-      {/* Hero Section */}
-      <section className="grid lg:grid-cols-12 gap-8 items-center pt-4">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45 }}
-          className="lg:col-span-7 space-y-6"
-        >
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-            <Sparkles className="w-3.5 h-3.5" />
-            Server-Authoritative Multiplayer · Stockfish 16 WASM · AWS Bedrock AI Coach
+    <div className="flex-1 flex flex-col justify-between max-w-4xl w-full mx-auto py-2 sm:py-4 select-none">
+      {/* Top Royal King & Queen Emblem + Mode Stack */}
+      <motion.section
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="flex flex-col items-center text-center space-y-5 my-auto"
+      >
+        {/* Sculpted Obsidian King & Gold Queen Emblem */}
+        <div className="relative flex flex-col items-center pt-1">
+          <div className="absolute -inset-6 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none" />
+          <div className="relative flex items-end justify-center gap-1">
+            {/* Obsidian King */}
+            <div className="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl bg-gradient-to-b from-slate-600 via-slate-800 to-slate-950 border-2 border-slate-400/50 shadow-2xl flex flex-col items-center justify-center -rotate-6 translate-x-2 z-10">
+              <span className="text-4xl sm:text-5xl leading-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)] text-slate-100">
+                ♚
+              </span>
+              <span className="text-[9px] font-black tracking-widest text-slate-300 uppercase mt-1">
+                KING
+              </span>
+            </div>
+            {/* Royal Gold Queen */}
+            <div className="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl bg-gradient-to-b from-amber-200 via-amber-500 to-amber-800 border-2 border-yellow-200 shadow-[0_10px_28px_rgba(234,179,8,0.45)] flex flex-col items-center justify-center rotate-6 -translate-x-2 z-20">
+              <span className="text-4xl sm:text-5xl leading-none drop-shadow-[0_3px_6px_rgba(0,0,0,0.5)] text-slate-950">
+                ♕
+              </span>
+              <span className="text-[9px] font-black tracking-widest text-slate-950 uppercase mt-1">
+                QUEEN
+              </span>
+            </div>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight leading-[1.08]">
-            Master Every Square in{" "}
-            <span className="gold-gradient-text">GRANDMASTER ARENA</span>
+          <div className="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 border border-amber-400/35 text-[11px] font-bold text-amber-200">
+            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            Stockfish 16 NNUE · AWS Bedrock AI Coach · {stats.online_now} Live Now
+          </div>
+
+          <h1 className="mt-2.5 text-xl sm:text-2xl font-black tracking-[0.14em] text-white uppercase drop-shadow">
+            CHOOSE YOUR MODE
           </h1>
+        </div>
 
-          <p className="text-base sm:text-lg text-slate-400 max-w-2xl leading-relaxed">
-            Compete in rated real-time multiplayer, challenge friends with private room codes, battle
-            Stockfish 16 across six skill tiers, play 2-player offline anywhere, and unlock move-by-move
-            Grandmaster AI coaching.
-          </p>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-            <Link
-              href="/play/online"
-              className="btn-gold px-4 py-3.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-gold"
-            >
-              <Swords className="w-4 h-4" />
-              Play Online
-            </Link>
-            <Link
-              href="/play/computer"
-              className="px-4 py-3.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-amber-200 border border-amber-500/35 flex items-center justify-center gap-2 transition"
-            >
-              <Bot className="w-4 h-4 text-amber-400" />
-              vs Stockfish
-            </Link>
-            <Link
-              href="/play/offline"
-              className="px-4 py-3.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 flex items-center justify-center gap-2 transition"
-            >
-              <WifiOff className="w-4 h-4 text-emerald-400" />
-              Offline 2P
-            </Link>
-            <Link
-              href="/coach"
-              className="px-4 py-3.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 flex items-center justify-center gap-2 transition"
-            >
-              <GraduationCap className="w-4 h-4 text-sky-400" />
-              AI Coach
-            </Link>
-          </div>
-
-          {/* Live Platform Metrics */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
-            {[
-              { label: "Contenders", value: stats.players_registered },
-              { label: "Tactical Puzzles", value: stats.puzzles_curated },
-              { label: "Open Tourneys", value: stats.open_tournaments },
-              { label: "Online Now", value: stats.online_now },
-            ].map((item) => (
-              <div key={item.label} className="arena-card px-4 py-3">
-                <div className="text-xl font-extrabold text-amber-300 font-mono">{item.value}</div>
-                <div className="text-xs text-slate-400">{item.label}</div>
-              </div>
-            ))}
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
-          className="lg:col-span-5 arena-card p-4 sm:p-5 space-y-3"
-        >
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-amber-300 flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5" /> Interactive Italian Game Sandbox — Drag a Piece!
+        {/* Play-Store Glossy Arcade Mode Stack */}
+        <div className="w-full max-w-md space-y-3.5 px-2">
+          <Link
+            href="/play/computer"
+            className="w-full py-3.5 sm:py-4 px-5 rounded-2xl arcade-btn-green text-white font-black text-base sm:text-lg tracking-wider uppercase flex items-center justify-between"
+          >
+            <span className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center">
+              <Bot className="w-6 h-6" />
             </span>
-            <button
-              type="button"
-              onClick={() => setFen(new Chess().fen())}
-              className="text-slate-400 hover:text-amber-300 underline"
-            >
-              Reset Board
-            </button>
-          </div>
-          <InteractiveBoard fen={fen} onMove={handleSandboxMove} />
-        </motion.div>
-      </section>
+            <span className="flex-1 text-center">PLAY VS COMPUTER</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/25 font-extrabold">
+              AI + HINT
+            </span>
+          </Link>
 
-      {/* Capability Pillars */}
-      <section className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {[
-          {
-            icon: Swords,
-            title: "Real-Time Multiplayer & Friend Rooms",
-            desc: "Authenticated WebSockets, millisecond server clocks, rating-matched pools, and 1-click private Room Codes.",
-            href: "/play/online",
-          },
-          {
-            icon: GraduationCap,
-            title: "Stockfish-Grounded AI Chess Coach",
-            desc: "Objective engine best-move calculation paired with natural-language explanations of tactics, blunders, and plans.",
-            href: "/coach",
-          },
-          {
-            icon: Activity,
-            title: "Deep Post-Game Accuracy Analysis",
-            desc: "Lichess-calibrated win-probability curves, Brilliant/Blunder classification, interactive eval graph, and ECO detection.",
-            href: "/analysis",
-          },
-          {
-            icon: Puzzle,
-            title: "Daily & Tactical Puzzle Trainer",
-            desc: "Curated Checkmate, Fork, Pin, Skewer, and Sacrifice combinations with legal move verification & streak rewards.",
-            href: "/puzzles",
-          },
-          {
-            icon: Trophy,
-            title: "Swiss & Knockout Championships",
-            desc: "Automated Dutch Swiss and single-elimination bracket pairings with Buchholz tiebreaks and live tournament boards.",
-            href: "/tournaments",
-          },
-          {
-            icon: Users,
-            title: "Offline Pass-and-Play & Computer",
-            desc: "Play side-by-side offline with auto-rotating board & clocks, or train against Stockfish 16 WASM from Beginner to GM.",
-            href: "/play/offline",
-          },
-        ].map((f) => {
-          const Icon = f.icon;
-          return (
-            <Link
-              key={f.title}
-              href={f.href}
-              className="arena-card p-6 hover:border-amber-400/60 transition group block space-y-2.5"
-            >
-              <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 group-hover:scale-105 transition">
-                <Icon className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-100 group-hover:text-amber-300 transition">
-                {f.title}
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">{f.desc}</p>
-            </Link>
-          );
-        })}
-      </section>
+          <Link
+            href="/play/online"
+            className="w-full py-3.5 sm:py-4 px-5 rounded-2xl arcade-btn-gold text-white font-black text-base sm:text-lg tracking-wider uppercase flex items-center justify-between"
+          >
+            <span className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center">
+              <Swords className="w-6 h-6" />
+            </span>
+            <span className="flex-1 text-center">ONLINE MULTIPLAYER</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/25 font-extrabold">
+              RATED
+            </span>
+          </Link>
 
-      {/* Top Ranked Contenders Preview */}
-      {leaders.length > 0 && (
-        <section className="arena-card p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold flex items-center gap-2">
-              <Crown className="w-5 h-5 text-amber-400" /> Top Blitz Contenders (Glicko-2)
-            </h2>
-            <Link href="/leaderboard" className="text-xs font-semibold text-amber-300 hover:underline">
-              Full Leaderboard →
-            </Link>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            {leaders.map((p) => (
+          <Link
+            href="/play/offline"
+            className="w-full py-3.5 sm:py-4 px-5 rounded-2xl arcade-btn-blue text-white font-black text-base sm:text-lg tracking-wider uppercase flex items-center justify-between"
+          >
+            <span className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center">
+              <Users className="w-6 h-6" />
+            </span>
+            <span className="flex-1 text-center">2 PLAYERS</span>
+            <span className="w-9" />
+          </Link>
+
+          <Link
+            href="/puzzles"
+            className="w-full py-3.5 sm:py-4 px-5 rounded-2xl arcade-btn-blue text-white font-black text-base sm:text-lg tracking-wider uppercase flex items-center justify-between"
+          >
+            <span className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center">
+              <Puzzle className="w-6 h-6" />
+            </span>
+            <span className="flex-1 text-center">PUZZLES</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/25 font-extrabold">
+              {stats.puzzles_curated}+
+            </span>
+          </Link>
+
+          <Link
+            href="/learn"
+            className="w-full py-3.5 sm:py-4 px-5 rounded-2xl arcade-btn-blue text-white font-black text-base sm:text-lg tracking-wider uppercase flex items-center justify-between"
+          >
+            <span className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center">
+              <GraduationCap className="w-6 h-6" />
+            </span>
+            <span className="flex-1 text-center">LEARN CHESS</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/25 font-extrabold">
+              12 STEPS
+            </span>
+          </Link>
+        </div>
+      </motion.section>
+
+      {/* Bottom Royal Wood Dock ("ARENA TOOLS & ANDROID APP") */}
+      <section className="mt-6 royal-wood-panel rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs font-black tracking-[0.16em] text-amber-200 uppercase">
+            GRANDMASTER PRO SUITE
+          </span>
+          <a
+            href="/GrandmasterArena.apk"
+            download
+            className="text-[11px] font-black px-3 py-1 rounded-full arcade-btn-green text-white flex items-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5" /> GET ANDROID APK
+          </a>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2 sm:gap-3">
+          {[
+            { href: "/coach", label: "AI Coach", icon: Sparkles, accent: "text-amber-300" },
+            { href: "/tournaments", label: "Tourneys", icon: Trophy, accent: "text-yellow-300" },
+            { href: "/openings", label: "Openings", icon: BookOpen, accent: "text-emerald-300" },
+            { href: "/analysis", label: "Analysis", icon: Activity, accent: "text-sky-300" },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
               <Link
-                key={p.user_id}
-                href={`/profile/${p.username}`}
-                className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-amber-500/40 transition"
+                key={item.href}
+                href={item.href}
+                className="royal-wood-slot rounded-xl p-2.5 sm:p-3 flex flex-col items-center justify-center gap-1.5 text-center transition"
               >
-                <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-                  <span>#{p.rank}</span>
-                  {p.title && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-extrabold text-[10px]">
-                      {p.title}
-                    </span>
-                  )}
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-black/35 border border-amber-400/30 flex items-center justify-center">
+                  <Icon className={`w-5 h-5 ${item.accent}`} />
                 </div>
-                <div className="font-bold text-sm truncate text-slate-100">{p.username}</div>
-                <div className="text-amber-400 font-mono font-bold text-base mt-1">{p.rating}</div>
+                <span className="text-[11px] sm:text-xs font-extrabold text-amber-100 leading-tight">
+                  {item.label}
+                </span>
               </Link>
-            ))}
-          </div>
-        </section>
-      )}
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between text-[11px] text-amber-200/75 px-1 pt-0.5">
+          <span className="flex items-center gap-1">
+            <Crown className="w-3.5 h-3.5 text-amber-400" /> {stats.players_registered} Contenders
+          </span>
+          <Link href="/leaderboard" className="font-bold text-amber-300 hover:underline">
+            View Glicko-2 Leaderboard →
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

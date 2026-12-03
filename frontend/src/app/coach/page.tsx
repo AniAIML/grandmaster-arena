@@ -72,14 +72,37 @@ export default function AiChessCoachPage() {
   };
 
   const submitQuestion = async (promptText: string) => {
-    if (!user) {
-      setError("Please sign in to chat with the AI Chess Coach.");
-      return;
-    }
     if (!promptText.trim()) return;
     setError(null);
     setAsking(true);
     try {
+      if (!user) {
+        const res = await apiFetch<any>("/api/coach/quick-tip", {
+          method: "POST",
+          body: JSON.stringify({
+            question: promptText.trim(),
+            fen,
+            pgn,
+            player_color: playerColor,
+          }),
+        });
+        const nowIso = new Date().toISOString();
+        setMessages((prev) => [
+          ...prev,
+          { role: "user", content: promptText.trim(), fen, at: nowIso },
+          {
+            role: "assistant",
+            content: res.reply,
+            provider: res.provider,
+            evaluation: res.evaluation,
+            at: nowIso,
+          },
+        ]);
+        if (res.evaluation) setEvalData(res.evaluation);
+        setQuestion("");
+        return;
+      }
+
       const res = await apiFetch("/api/coach/ask", {
         method: "POST",
         body: JSON.stringify({

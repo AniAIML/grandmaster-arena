@@ -1,6 +1,16 @@
 :80 {
   encode gzip
 
+  @apk {
+    path /GrandmasterArena.apk
+  }
+  handle @apk {
+    root * /srv/downloads
+    header Content-Type application/vnd.android.package-archive
+    header Content-Disposition "attachment; filename=\"GrandmasterArena.apk\""
+    file_server
+  }
+
   @backend {
     path /api/* /ws/*
   }

@@ -15,16 +15,16 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue>({
   colorMode: "dark",
   toggleColorMode: () => {},
-  boardTheme: "royal_gold",
+  boardTheme: "imperial_walnut",
   setBoardTheme: () => {},
-  pieceTheme: "neo_crown",
+  pieceTheme: "royal_gilded",
   setPieceTheme: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [colorMode, setColorMode] = useState<"dark" | "light">("dark");
-  const [boardTheme, setBoardThemeState] = useState<string>("royal_gold");
-  const [pieceTheme, setPieceThemeState] = useState<string>("neo_crown");
+  const [boardTheme, setBoardThemeState] = useState<string>("imperial_walnut");
+  const [pieceTheme, setPieceThemeState] = useState<string>("royal_gilded");
 
   useEffect(() => {
     const savedMode = window.localStorage.getItem("gma_color_mode") as "dark" | "light" | null;

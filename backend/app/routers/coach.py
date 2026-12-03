@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 import chess
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -11,10 +11,44 @@ from app.database import get_db
 from app.models import AiConversation, User
 from app.schemas import CoachAskRequest
 from app.services.ai_coach import generate_coach_reply
-from app.services.auth import get_current_user
+from app.services.auth import get_current_user, get_optional_user
 from app.services.redis_coord import coordinator
 
 router = APIRouter(prefix="/api/coach", tags=["coach"])
+
+
+@router.post("/quick-tip")
+async def quick_coach_tip(
+    payload: CoachAskRequest,
+    request: Request,
+    user: User | None = Depends(get_optional_user),
+):
+    caller_key = user.id if user else (request.client.host if request.client else "anon")
+    allowed = await coordinator.check_rate_limit(
+        f"quicktip:{caller_key}",
+        limit=60,
+        window_sec=86_400,
+    )
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Daily quick-tip rate limit reached.")
+
+    try:
+        chess.Board(payload.fen)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid FEN position supplied.")
+
+    result = await generate_coach_reply(
+        fen=payload.fen,
+        pgn=payload.pgn,
+        player_color=payload.player_color,
+        question=payload.question or "Give a concise 2-sentence Grandmaster tip and explain the best move.",
+        history=[],
+    )
+    return {
+        "reply": result["reply"],
+        "provider": result["provider"],
+        "evaluation": result["evaluation"],
+    }
 
 
 @router.post("/ask")

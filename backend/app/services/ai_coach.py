@@ -107,20 +107,35 @@ async def _call_gemini(prompt: str) -> str | None:
         return text or None
 
 
-def _call_bedrock_sync(prompt: str) -> str | None:
+def _call_bedrock_sync(prompt: str) -> tuple[str | None, str | None]:
     if not settings.bedrock_enabled:
-        return None
+        return None, None
     import boto3
 
     client = boto3.client("bedrock-runtime", region_name=settings.bedrock_region)
-    resp = client.converse(
-        modelId=settings.bedrock_model,
-        messages=[{"role": "user", "content": [{"text": prompt}]}],
-        inferenceConfig={"maxTokens": 650, "temperature": 0.3},
-    )
-    blocks = resp.get("output", {}).get("message", {}).get("content", [])
-    text = "".join(b.get("text", "") for b in blocks if isinstance(b, dict)).strip()
-    return text or None
+    candidate_models = [settings.bedrock_model]
+    for fallback_id in ("apac.amazon.nova-lite-v1:0", "amazon.nova-lite-v1:0", "apac.amazon.nova-micro-v1:0"):
+        if fallback_id not in candidate_models:
+            candidate_models.append(fallback_id)
+
+    last_err: Exception | None = None
+    for model_id in candidate_models:
+        try:
+            resp = client.converse(
+                modelId=model_id,
+                messages=[{"role": "user", "content": [{"text": prompt}]}],
+                inferenceConfig={"maxTokens": 650, "temperature": 0.3},
+            )
+            blocks = resp.get("output", {}).get("message", {}).get("content", [])
+            text = "".join(b.get("text", "") for b in blocks if isinstance(b, dict)).strip()
+            if text:
+                return text, model_id
+        except Exception as exc:
+            last_err = exc
+            continue
+    if last_err:
+        raise last_err
+    return None, None
 
 
 def _synthesize_grandmaster_coaching(
@@ -248,9 +263,9 @@ Respond in concise Markdown (max 180 words) covering: (1) Who stands better & wh
     if reply_text is None and settings.bedrock_enabled:
         try:
             import asyncio
-            reply_text = await asyncio.to_thread(_call_bedrock_sync, llm_prompt)
+            reply_text, used_model = await asyncio.to_thread(_call_bedrock_sync, llm_prompt)
             if reply_text:
-                provider = f"aws-bedrock:{settings.bedrock_model}"
+                provider = f"aws-bedrock:{used_model or settings.bedrock_model}"
         except Exception:
             metrics.ai_failures += 1
 

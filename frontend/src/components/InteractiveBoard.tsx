@@ -12,6 +12,8 @@ interface InteractiveBoardProps {
   disabled?: boolean;
   lastMove?: { from: string; to: string } | null;
   hintSquares?: { from?: string; to?: string } | null;
+  dangerSquares?: string[];
+  maxWidthClass?: string;
   onMove: (uci: string, san: string, fenAfter: string) => boolean | Promise<boolean>;
 }
 
@@ -21,14 +23,16 @@ export default function InteractiveBoard({
   disabled = false,
   lastMove = null,
   hintSquares = null,
+  dangerSquares = [],
+  maxWidthClass = "max-w-[580px]",
   onMove,
 }: InteractiveBoardProps) {
   const { boardTheme, pieceTheme } = useTheme();
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(null);
 
-  const theme = BOARD_THEMES[boardTheme] || BOARD_THEMES.royal_gold;
-  const pStyle = PIECE_THEMES[pieceTheme] || PIECE_THEMES.neo_crown;
+  const theme = BOARD_THEMES[boardTheme] || BOARD_THEMES.imperial_walnut;
+  const pStyle = PIECE_THEMES[pieceTheme] || PIECE_THEMES.royal_gilded;
 
   const chess = useMemo(() => {
     try {
@@ -48,19 +52,45 @@ export default function InteractiveBoard({
     return map;
   }, [chess, selectedSquare, disabled]);
 
-  const kingCheckSquare = useMemo(() => {
-    if (!chess.inCheck()) return null;
+  const checkHighlightSquares = useMemo(() => {
+    if (!chess.inCheck()) return { king: null as string | null, attackers: [] as string[] };
     const turn = chess.turn();
+    const opp = turn === "w" ? "b" : "w";
     const board = chess.board();
+    let kingSq: Square | null = null;
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         const cell = board[r][c];
         if (cell && cell.type === "k" && cell.color === turn) {
-          return cell.square;
+          kingSq = cell.square;
         }
       }
     }
-    return null;
+    const attackers: string[] = [];
+    if (kingSq) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const cell = board[r][c];
+          if (cell && cell.color === opp) {
+            try {
+              // Check if opponent piece attacks the king square
+              const probe = new Chess(chess.fen());
+              const parts = probe.fen().split(" ");
+              parts[1] = opp;
+              parts[3] = "-";
+              const oppBoard = new Chess(parts.join(" "));
+              const mvs = oppBoard.moves({ square: cell.square, verbose: true });
+              if (mvs.some((m) => m.to === kingSq)) {
+                attackers.push(cell.square);
+              }
+            } catch {
+              // ignore probe fallback
+            }
+          }
+        }
+      }
+    }
+    return { king: kingSq, attackers };
   }, [chess]);
 
   const executeValidatedMove = (from: Square, to: Square, promotion?: "q" | "r" | "b" | "n"): boolean => {
@@ -106,71 +136,84 @@ export default function InteractiveBoard({
   const customSquareStyles = useMemo(() => {
     const styles: Record<string, React.CSSProperties> = {};
     if (lastMove?.from) {
-      styles[lastMove.from] = { backgroundColor: "rgba(212, 175, 55, 0.36)" };
+      styles[lastMove.from] = { backgroundColor: "rgba(234, 179, 8, 0.36)" };
     }
     if (lastMove?.to) {
-      styles[lastMove.to] = { backgroundColor: "rgba(212, 175, 55, 0.48)" };
+      styles[lastMove.to] = { backgroundColor: "rgba(234, 179, 8, 0.5)" };
     }
     if (hintSquares?.from) {
       styles[hintSquares.from] = {
-        backgroundColor: "rgba(16, 185, 129, 0.45)",
-        boxShadow: "inset 0 0 0 3px #10B981",
+        backgroundColor: "rgba(16, 185, 129, 0.52)",
+        boxShadow: "inset 0 0 0 3.5px #34D399",
       };
     }
     if (hintSquares?.to) {
       styles[hintSquares.to] = {
-        backgroundColor: "rgba(16, 185, 129, 0.55)",
-        boxShadow: "inset 0 0 0 3px #34D399",
+        backgroundColor: "rgba(16, 185, 129, 0.65)",
+        boxShadow: "inset 0 0 0 3.5px #6EE7B7",
       };
     }
     if (selectedSquare) {
       styles[selectedSquare] = {
-        backgroundColor: "rgba(251, 191, 36, 0.55)",
+        backgroundColor: "rgba(250, 204, 21, 0.58)",
+        boxShadow: "inset 0 0 0 2.5px #FEF08A",
       };
     }
     legalTargets.forEach((isCapture, sq) => {
       styles[sq] = {
         ...(styles[sq] || {}),
         background: isCapture
-          ? "radial-gradient(circle, transparent 56%, rgba(212, 175, 55, 0.72) 60%)"
-          : "radial-gradient(circle, rgba(212, 175, 55, 0.68) 22%, transparent 25%)",
+          ? "radial-gradient(circle, transparent 54%, rgba(34, 197, 94, 0.85) 60%)"
+          : "radial-gradient(circle, rgba(34, 197, 94, 0.78) 23%, transparent 27%)",
       };
     });
-    if (kingCheckSquare) {
-      styles[kingCheckSquare] = {
-        background: "radial-gradient(circle, rgba(239,68,68,0.88) 0%, rgba(185,28,28,0.45) 68%, transparent 100%)",
+    for (const dSq of dangerSquares) {
+      styles[dSq] = {
+        backgroundColor: "rgba(220, 38, 38, 0.78)",
+        boxShadow: "inset 0 0 0 3px #EF4444",
+      };
+    }
+    if (checkHighlightSquares.king) {
+      styles[checkHighlightSquares.king] = {
+        backgroundColor: "rgba(220, 38, 38, 0.85)",
+        boxShadow: "inset 0 0 0 3.5px #FCA5A5",
+      };
+    }
+    for (const attSq of checkHighlightSquares.attackers) {
+      styles[attSq] = {
+        backgroundColor: "rgba(220, 38, 38, 0.72)",
+        boxShadow: "inset 0 0 0 3px #F87171",
       };
     }
     return styles;
-  }, [lastMove, hintSquares, selectedSquare, legalTargets, kingCheckSquare]);
+  }, [lastMove, hintSquares, selectedSquare, legalTargets, dangerSquares, checkHighlightSquares]);
 
   return (
-    <div className="relative w-full max-w-[560px] mx-auto">
-      <div
-        className="rounded-xl overflow-hidden shadow-gold border-2 border-amber-500/35"
-        style={{ filter: pStyle.filter }}
-      >
-        <Chessboard
-          id="grandmaster-arena-board"
-          position={chess.fen()}
-          boardOrientation={orientation}
-          arePiecesDraggable={!disabled}
-          onPieceDrop={onPieceDrop}
-          onSquareClick={onSquareClick}
-          customDarkSquareStyle={{ backgroundColor: theme.darkSquare }}
-          customLightSquareStyle={{ backgroundColor: theme.lightSquare }}
-          customSquareStyles={customSquareStyles}
-          animationDuration={180}
-        />
+    <div className={`relative w-full ${maxWidthClass} mx-auto`}>
+      <div className="royal-board-frame">
+        <div className="rounded-lg overflow-hidden" style={{ filter: pStyle.filter }}>
+          <Chessboard
+            id="grandmaster-arena-board"
+            position={chess.fen()}
+            boardOrientation={orientation}
+            arePiecesDraggable={!disabled}
+            onPieceDrop={onPieceDrop}
+            onSquareClick={onSquareClick}
+            customDarkSquareStyle={{ backgroundColor: theme.darkSquare }}
+            customLightSquareStyle={{ backgroundColor: theme.lightSquare }}
+            customSquareStyles={customSquareStyles}
+            animationDuration={180}
+          />
+        </div>
       </div>
 
       {pendingPromotion && (
-        <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm rounded-xl flex items-center justify-center z-30">
-          <div className="arena-card p-5 text-center space-y-3 border border-amber-400/50">
-            <p className="text-sm font-semibold text-amber-300 uppercase tracking-wider">
+        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-sm rounded-xl flex items-center justify-center z-30">
+          <div className="royal-wood-panel p-5 rounded-2xl text-center space-y-3">
+            <p className="text-sm font-extrabold text-amber-200 uppercase tracking-wider">
               Choose Promotion Piece
             </p>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               {(
                 [
                   ["q", "Queen ♛"],
@@ -183,7 +226,7 @@ export default function InteractiveBoard({
                   key={code}
                   type="button"
                   onClick={() => executeValidatedMove(pendingPromotion.from, pendingPromotion.to, code)}
-                  className="px-3.5 py-2.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 font-semibold text-sm border border-amber-500/30 transition"
+                  className="px-3.5 py-2.5 rounded-xl royal-wood-slot text-amber-100 hover:text-white font-bold text-sm transition"
                 >
                   {label}
                 </button>
@@ -192,7 +235,7 @@ export default function InteractiveBoard({
             <button
               type="button"
               onClick={() => setPendingPromotion(null)}
-              className="text-xs text-slate-400 hover:text-white"
+              className="text-xs text-amber-200/80 hover:text-white"
             >
               Cancel
             </button>
