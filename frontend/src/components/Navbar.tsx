@@ -32,6 +32,7 @@ const NAV_LINKS = [
   { href: "/play/online", label: "Multiplayer", icon: Swords },
   { href: "/play/computer", label: "vs Computer", icon: Bot },
   { href: "/play/offline", label: "Offline 2P", icon: Users },
+  { href: "/learn", label: "Learn", icon: BookOpen },
   { href: "/puzzles", label: "Puzzles", icon: Puzzle },
   { href: "/coach", label: "AI Coach", icon: GraduationCap },
   { href: "/analysis", label: "Analysis", icon: History },

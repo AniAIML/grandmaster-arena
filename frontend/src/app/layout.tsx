@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AuthProvider>
             <div className="min-h-screen flex flex-col">
               <Navbar />
-              <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">{children}</main>
+              <main className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-4">{children}</main>
               <footer className="border-t border-amber-500/15 py-5 text-center text-xs text-slate-500">
                 GRANDMASTER ARENA · Server-Authoritative Chess · Stockfish 16 NNUE · Glicko-2 Ratings · AI Coach
               </footer>
